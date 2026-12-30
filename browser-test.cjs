@@ -2,17 +2,48 @@ const {chromium}=require('playwright');
 const {pathToFileURL}=require('url');
 const assert=require('node:assert/strict');
 (async()=>{
- const browser=await chromium.launch({channel:'msedge',headless:true});
+ const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome',headless:true});
  try{
   const p=await browser.newPage({viewport:{width:1366,height:890}});
   const errors=[];
   p.on('pageerror',err=>{errors.push(err);console.error(err)});
   p.on('console',m=>{if(m.type()==='error')console.log(m.text())});
   p.setDefaultTimeout(4500);
-  await p.goto(pathToFileURL('Nifty VWAP Lab.html').href);
+  await p.goto(pathToFileURL('template.html').href);
+  await p.waitForSelector('#metrics .metric');
   const snap=async name=>{await p.waitForTimeout(180);await p.screenshot({path:name+'.png'})};
   const value=sel=>p.locator(sel).innerText();
   await snap('backtest');
+  if(await value('#dataBtn')==='FYERS API'){
+    const fs=require('fs');
+    const raw=require('zlib').gunzipSync(fs.readFileSync('fyers-only.csv.gz')).toString();
+    assert.equal(await p.locator('#candles').textContent(),raw);
+    const metrics=await value('#metrics');
+    const exportCount=async()=>{
+      const [file]=await Promise.all([p.waitForEvent('download'),p.click('#exportBtn')]);
+      return fs.readFileSync(await file.path(),'utf8').split('\r\n').slice(1).map(row=>row.split(','));
+    };
+    const trades=await exportCount();
+    const net=trades.reduce((sum,t)=>sum+Math.round(Number(t[13])*100),0)/100;
+    assert.ok(metrics.includes(Math.abs(net).toLocaleString('en-IN')));
+    await p.click('#crossNav');
+    await p.waitForSelector('#survival table');
+    await snap('analysis');
+    const events=await exportCount();
+    const hits=events.filter(row=>row[7]==='true');
+    assert.ok((await value('#hits')).includes(hits.length.toLocaleString('en-IN')));
+    assert.ok((await value('#survival')).includes(hits.filter(row=>+row[9]<=20).length.toLocaleString('en-IN')));
+    await p.fill('#limit','12.5');
+    await p.click('#apply');
+    assert.match(await value('#survival'),/12.5/);
+    await p.click('#backNav');
+    await p.waitForSelector('#metrics .metric');
+    await p.setViewportSize({width:390,height:850});
+    await snap('mobile');
+    assert.deepEqual(errors,[]);
+    console.log('FYERS data, exports and rendered totals verified',trades.length,net,events.length,hits.length);
+    return;
+  }
   assert.match(await value('#metrics'),/2,13,415.25/);
   await p.click('#chartMode button:last-child');
   await p.hover('#plot');

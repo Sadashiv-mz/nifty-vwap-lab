@@ -10,7 +10,15 @@ A two-page local NIFTY futures research dashboard. See [change history](CHANGELO
 2. Copy `example-config.json` to `credentials.json` and fill in the FYERS app ID, secret and registered redirect URI. Existing installations can keep using the sibling fyers-candle-body/data/credentials.json file. Environment overrides are FYERS_APP_ID, FYERS_SECRET_KEY, FYERS_REDIRECT_URI and FYERS_ACCESS_TOKEN.
 3. Run **Refresh FYERS.cmd**. Follow the sign-in steps below. A successful download builds the HTML file and opens it automatically.
 
-Private credentials, redirected URLs, local archives, CSV exports and the generated HTML containing raw candles stay off GitHub. The source template, scripts, dashboard screenshots and tests are versioned. The included previews show the reference dataset.
+Private credentials, redirected URLs, local archives, CSV exports and the generated HTML containing raw candles stay off GitHub. The source template, scripts, dashboard screenshots and tests are versioned. The included previews show the 30 December 2026 FYERS download.
+
+## Verified API run
+
+On 30 December 2026 the downloader completed 37 requests. FYERS returned 165,009 five-minute candles covering 2,206 dates from 1 February 2018 through 29 December 2026. This was the available coverage of the nine-year request. The dashboard recalculates each run from candles.
+
+With the default 65 units, ?60 round-trip charge, 60-point target and 40-point stop, the first-down rule produced 1,110 trades, ?2,05,311.25 net P&L, 45.2% profitable trades, 1.13 profit factor, ??80,233.50 drawdown, 0.68 Sharpe and longest streaks of 11 wins and 10 losses.
+
+All 14,131 crosses yielded 6,949 fifty-point hits, including 3,446 up and 3,503 down. Of those winners, 4,924 stayed within a 20-point adverse swing, counting the entire target candle. These results document one historical run and are never loaded as inputs.
 
 ## Existing installation
 
@@ -54,7 +62,7 @@ A successful fetch writes fyers-only.csv.gz and rebuilds Nifty VWAP Lab.html. Th
 - `python build.py` restores the Offline CSV version of the HTML from the original local cache, replacing the current HTML. On first build without a cache it reads the original file from Downloads.
 - `node engine-test.cjs` checks the guides and synthetic price paths.
 - `python -B -m unittest test_refresh` checks the download windows, candle validation and login state with mocks.
-- `node browser-test.cjs` requires Playwright and Edge. Its benchmarks use the original coverage. It writes three preview PNG files.
+- `node browser-test.cjs` requires Playwright and Chrome. Set BROWSER_CHANNEL=msedge to use Edge. The FYERS test checks embedded data against the download and recomputes totals from both CSV exports. The offline test uses fixed reference benchmarks. It writes three preview PNG files.
 
 Historical research only. The calculation does not model extra slippage, changing lot sizes or contract roll execution.
 

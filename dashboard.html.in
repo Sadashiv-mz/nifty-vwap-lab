@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Nifty VWAP Lab</title><style>{{style.css}}</style></head>
+<body>
+<header><div class="wrap top">
+  <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="10" fill="#42dfbf"/><path d="M6 11l8 15h3L26 8h-5l-5.5 11L11 11zM21 26h5l5-10h-5z" fill="#0e2133"/></svg>VWAP Lab</div>
+  <nav><a href="#backtest" id="backNav"><i data-icon="chart"></i>Backtest</a><a href="#crosses" id="crossNav"><i data-icon="cross"></i>Cross analysis</a></nav>
+  <div class="tools"><button id="dataBtn"><span class="dot"></span>Historical data</button><button aria-label="Calculation guide" title="Calculation guide" id="helpBtn"><i data-icon="help"></i></button></div>
+</div></header>
+<main class="wrap">
+  <div class="flex heading"><div><h1 id="pageTitle">Strategy backtest</h1><div class="meta">NIFTY futures <b>·</b> 5 min <b>·</b> <span id="days"></span></div></div>
+    <div class="actions"><button id="rangeBtn"><i data-icon="calendar"></i><span id="rangeText">Date range</span><i data-icon="chevron"></i></button><button id="exportBtn"><i data-icon="download"></i>Export CSV</button></div>
+  </div>
+  <div class="layout">
+    <aside class="panel">
+      <div class="flex"><h2><i data-icon="settings"></i>Parameters</h2><button class="link" id="reset">Reset</button></div>
+      <form id="controls">
+        <section id="strategy">
+          <label>Playbook<select id="preset">
+            <option value="base">First down · 60 / 40</option>
+            <option value="a">A · First down · EOD / 25</option>
+            <option value="b">B · Morning · EOD / 60</option>
+            <option value="c">C · First down · 100 / 40</option>
+            <option value="c120">C · First down · 120 / 40</option>
+            <option value="c150">C · First down · 150 / 40</option>
+            <option value="both">First cross · Both · EOD / 40</option>
+            <option value="custom">Custom</option>
+          </select></label>
+          <div class="field">Direction<div class="seg" id="direction"><button type="button" data-value="1">Up</button><button type="button" data-value="-1" class="active">Down</button><button type="button" data-value="0">Both</button></div></div>
+          <label>Entry rule<select id="rule"><option value="first">First cross of the day</option><option value="morning">First cross · 09:30–12:00</option><option value="all">Every cross · independent</option></select></label>
+          <div class="pair"><label>Target <span>(pts)</span><input required id="target" type="number" min="0.01" max="10000" step=".01" value="60"></label><label>Stop-loss <span>(pts)</span><input required id="stop" type="number" min="0.01" max="10000" step=".01" value="40"></label></div>
+          <label class="check"><input type="checkbox" id="hold">Hold to EOD unless stopped</label>
+          <div class="pair section"><label>Units<input required id="units" type="number" min="1" max="100000" value="65"></label><label>Cost / trade <span>(₹)</span><input required id="fee" type="number" min="0" max="100000" step=".01" value="60"></label></div>
+          <p class="hint">One round-trip fee per trade.</p>
+        </section>
+        <section id="movement" hidden>
+          <label>Target move <span>(pts from VWAP)</span><input id="move" type="number" min=".01" max="10000" step=".01" value="50" required></label>
+          <div id="quick" class="seg"><button type="button" data-value="50">50</button><button type="button" data-value="60">60</button><button type="button" data-value="100">100</button></div>
+          <label>Max adverse swing <span>(pts)</span><input id="limit" type="number" min="0" max="10000" step=".01" value="20" required></label>
+          <p class="hint">Maximum move against the signal, measured from its VWAP.</p>
+          <label>Signals<select id="scope"><option value="all">All crosses</option><option value="first">First cross of the day</option></select></label>
+          <label>Measure adverse swing<select id="intrabar"><option value="include">Through target candle</option><option value="exclude">Before target candle</option></select></label>
+          <label class="check"><input type="checkbox" id="includeClose" checked>Count a recross at target close</label>
+          <p class="hint">Whipsaws always count as hits if the target is reached.</p>
+        </section>
+        <button class="primary" type="submit" id="apply"><i data-icon="play"></i><span>Run backtest</span></button>
+        <div id="pending" hidden>Changes pending</div>
+      </form>
+      <div class="asideFoot"><button id="methodBtn"><i data-icon="book"></i>How it works<i data-icon="right"></i></button></div>
+    </aside>
+    <div class="results">
+      <section id="performance">
+        <div class="panel metrics" id="metrics"></div>
+        <article class="panel chart">
+          <div class="flex"><div><h2 id="chartTitle">Equity curve</h2><p id="chartNote" class="sub"></p></div><div class="seg" id="chartMode"><button class="active" data-value="net">Net P&amp;L</button><button data-value="dd">Drawdown</button></div></div>
+          <div id="plot"></div>
+        </article>
+        <article class="panel tablePanel">
+          <div class="flex tabhead"><div id="view" class="tabs"><button data-value="year" class="active">Yearly</button><button data-value="month">Monthly</button><button data-value="trades">Trade log</button></div><span id="recordInfo"></span></div>
+          <div id="breakdown" class="scroll"></div>
+          <div id="pager" class="flex" hidden><button id="prev">Previous</button><span id="pageNo"></span><button id="next">Next</button></div>
+        </article>
+      </section>
+      <section id="analysis" hidden>
+        <article class="panel tablePanel"><div class="flex cardhead"><h2 id="hitsTitle"></h2><span class="tag">Whipsaws included</span></div><div class="scroll" id="hits"></div></article>
+        <article class="panel tablePanel">
+          <div class="flex cardhead"><h2>Winners surviving</h2><div class="seg" id="split"><button class="active" data-value="0">Both</button><button data-value="1">Up</button><button data-value="-1">Down</button></div></div>
+          <div id="callout"></div>
+          <div class="scroll" id="survival"></div><p id="swingStats"></p>
+        </article>
+      </section>
+      <p class="foot" id="foot"></p>
+    </div>
+  </div>
+</main>
+<dialog id="dates"><form id="dateForm">
+  <div class="flex"><h2>Test period</h2><button type="button" class="x" aria-label="Close">×</button></div>
+  <div class="pair"><label>From<input required type="date" id="start"></label><label>Through<input required type="date" id="end"></label></div>
+  <div class="seg" id="period"><button type="button" data-value="1">1 year</button><button type="button" data-value="3">3 years</button><button type="button" data-value="5">5 years</button><button type="button" data-value="0">All data</button></div>
+  <label>Session candles · IST<select id="regular"><option value="0">All available · playbook</option><option value="1">Regular only · 09:15 to 15:25 starts</option></select></label>
+  <p class="hint">Period and session apply to both pages.</p>
+  <button class="primary">Apply dates</button>
+</form></dialog>
+<dialog id="info"><div class="flex"><h2 id="infoTitle"></h2><button type="button" class="x" aria-label="Close">×</button></div><div id="infoText"></div></dialog>
+<noscript>Enable JavaScript to calculate the backtest locally.</noscript>
+<script type="text/plain" id="candles">{{DATA}}</script>
+<script>{{engine.js}}</script><script>{{app.js}}</script></body></html>

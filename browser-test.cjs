@@ -1,0 +1,72 @@
+const {chromium}=require('playwright');
+const {pathToFileURL}=require('url');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({channel:'msedge',headless:true});
+ try{
+  const p=await browser.newPage({viewport:{width:1366,height:890}});
+  const errors=[];
+  p.on('pageerror',err=>{errors.push(err);console.error(err)});
+  p.on('console',m=>{if(m.type()==='error')console.log(m.text())});
+  p.setDefaultTimeout(4500);
+  await p.goto(pathToFileURL('Nifty VWAP Lab.html').href);
+  const snap=async name=>{await p.waitForTimeout(180);await p.screenshot({path:name+'.png'})};
+  const value=sel=>p.locator(sel).innerText();
+  await snap('backtest');
+  assert.match(await value('#metrics'),/2,13,415.25/);
+  await p.click('#chartMode button:last-child');
+  await p.hover('#plot');
+  assert.ok(await p.isVisible('#tip'));
+  await p.click('#view button:last-child');
+  await p.click('#next');
+  assert.match(await value('#pageNo'),/Page 2/);
+  await p.selectOption('#preset','b');
+  await p.click('#apply');
+  assert.match(await value('#metrics'),/841/);
+  const download=async n=>{
+    const [file]=await Promise.all([p.waitForEvent('download'),p.click('#exportBtn')]);
+    const rows=require('fs').readFileSync(await file.path(),'utf8').split('\r\n');
+    assert.equal(rows.length,n+1);
+  };
+  await download(841);
+  await p.click('#crossNav');
+  await p.waitForSelector('#hits table');
+  await snap('analysis');
+  assert.match(await value('#survival'),/4,606/);
+  await download(12869);
+  await p.click('#split button:last-child');
+  assert.match(await value('#survival'),/3,273/);
+  await p.click('#split button:nth-child(2)');
+  assert.match(await value('#survival'),/3,278/);
+  await p.click('#quick button:nth-child(2)');
+  await p.uncheck('#includeClose');
+  await p.fill('#limit','12.5');
+  await p.click('#apply');
+  assert.match(await value('#survival'),/12.5/);
+  assert.match(await value('#hits'),/5,663/);
+  assert.match(await value('#hits'),/2,972/);
+  await p.click('#rangeBtn');
+  await p.click('#period button:first-child');
+  await p.selectOption('#regular','1');
+  await p.click('#dateForm .primary');
+  assert.match(await value('#days'),/Regular/);
+  assert.ok(!(await value('#hits')).includes('5,663'));
+  await p.click('#backNav');
+  await p.waitForSelector('#metrics');
+  await p.click('#reset');
+  await p.click('#rangeBtn');
+  await p.click('#period button:last-child');
+  await p.selectOption('#regular','0');
+  await p.click('#dateForm .primary');
+  await p.click('#chartMode button:first-child');
+  assert.match(await value('#metrics'),/2,13,415.25/);
+  for(const width of [1024,768,390]){
+    await p.setViewportSize({width,height:850});
+    await p.waitForTimeout(120);
+    assert.ok(await p.evaluate(()=>document.body.scrollWidth<=innerWidth));
+  }
+  await snap('mobile');
+  assert.deepEqual(errors,[]);
+  console.log('Backtest, chart, preset, log, analysis, CSV, range, mobile passed.');
+ } finally {await browser.close()}
+})().catch(err=>{console.error(err);process.exitCode=1});

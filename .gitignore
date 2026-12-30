@@ -1,0 +1,15 @@
+# Local broker details and per-run diagnostics
+credentials*.json
+.env*
+*.log
+refresh-status.txt
+# Market data, exports and generated HTML with embedded candles
+*.csv
+*.gz
+Nifty VWAP Lab.html
+*.tmp
+# Local tooling
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
